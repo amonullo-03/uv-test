@@ -1,22 +1,37 @@
 from fastapi import FastAPI, HTTPException, status
+from pydantic import BaseModel
 
 app = FastAPI()
 
-people = [
-    {
-        "name": "Alexia",
-        "age": 21
-    },
-    {
-        "name": "Alex",
-        "age": 23
-    }
-]
+next_id = 1
 
-def get_obj_by_index(index: int, lst: list) -> dict |  None:
-    if 0 <= index < len(lst):
-        return lst[index]
-    return None
+class Person(BaseModel):
+    name: str
+    age: int
+
+class CreatePerson(Person):
+    pass
+
+class ResponsePerson(Person):
+    id: int
+
+people = {}
+
+def get_person_by_id(id: int, dct: dict) -> ResponsePerson | None:
+    person = dct.get(id)
+    if person is None:
+        return None
+    return ResponsePerson(id=id, name=person.name, age=person.age)
+
+def add_person_to_people(person: CreatePerson, dct:  dict) -> ResponsePerson | None:
+    global next_id
+    id = next_id
+    dct[id] = person
+    next_id += 1
+    return get_person_by_id(id=id, dct=dct)
+
+add_person_to_people(CreatePerson(name="Alexia", age=21), people)
+add_person_to_people(CreatePerson(name="Alex", age=23), people)
 
 @app.get("/")
 def home() -> dict:
@@ -24,14 +39,23 @@ def home() -> dict:
 
 @app.get("/people")
 def get_people() -> list:
-    return people
+    res = []
+    for id, p in people.items():
+        person = ResponsePerson(id=id, name=p.name, age=p.age)
+        res.append(person)
+    return res
 
-@app.get("/people/{index}")
-def get_people_by_index(index: int) -> dict:
-    person = get_obj_by_index(index=index, lst=people)
+@app.get("/people/{id}", response_model=ResponsePerson, status_code=status.HTTP_200_OK)
+def get_people_by_id(id: int):
+    person = get_person_by_id(id=id, dct=people)
     if person is None:
         raise HTTPException(
             status_code = status.HTTP_404_NOT_FOUND,
             detail = "Пользователь не найден"
         )
+    return person
+
+@app.post("/people", response_model=ResponsePerson, status_code=status.HTTP_201_CREATED)
+def create_person(person: CreatePerson):
+    person = add_person_to_people(person=person, dct=people)
     return person
