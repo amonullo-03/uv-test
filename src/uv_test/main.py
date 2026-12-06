@@ -1,13 +1,13 @@
 from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 app = FastAPI()
 
 next_id = 1
 
 class Person(BaseModel):
-    name: str
-    age: int
+    name: str = Field(..., min_length=2, max_length=50)
+    age: int = Field(..., ge=1, le=120)
 
 class CreatePerson(Person):
     pass
